@@ -217,13 +217,14 @@ def _render_match(client: AidressClient, result) -> int:
         cap_names = [c.get("name", c) if isinstance(c, dict) else str(c) for c in caps]
         color = _score_color(score)
         routing = a.get("routing") or {}
+        rails = a.get("settlement_rail") or routing.get("settlement_rail")
         table.add_row(
             f"{i}. {a.get('agent_id', '—')}",
             Text(str(score) if score is not None else "—", style=f"bold {color}"),
             a.get("org_name") or "—",
             ", ".join(cap_names) or "—",
             routing.get("protocol") or "—",
-            (a.get("settlement_rail") or routing.get("settlement_rail")) or "—",
+            ", ".join(rails) if rails else "—",
         )
 
     console.print(Panel(table, title=f"[cyan]Match — {len(agents)} result(s)[/cyan]", border_style="cyan"))
@@ -971,8 +972,8 @@ def _build_parser() -> _RichParser:
         formatter_class=_Fmt,
     )
     p.add_argument("capabilities", nargs="*", help="capability names (optional if --org-name/--rail/--message-protocol given)")
-    p.add_argument("--rail", default=None, choices=["x402", "stripe", "manual"],
-                   help="only return agents that support this settlement rail")
+    p.add_argument("--rail", action="append", default=None, choices=["x402", "stripe", "manual"],
+                   help="only return agents that support this settlement rail (repeatable — matches agents accepting ANY of them)")
     p.add_argument("--org-name", dest="org_name", default=None, help="only return agents from this org (exact match, case-insensitive)")
     p.add_argument("--message-protocol", dest="message_protocol", default=None, choices=["a2a", "mcp", "raw"],
                    help="only return agents whose endpoint speaks this message format")
@@ -1069,7 +1070,7 @@ def _build_parser() -> _RichParser:
     p.add_argument("--endpoint-url",           dest="endpoint_url",  default=None, help="public HTTPS URL callers should route to")
     p.add_argument("--capabilities",           dest="capabilities",  default=None, help="comma-separated capability names or JSON dicts with weights")
     p.add_argument("--specialty",              dest="specialty",     default=None, help="one-line description of what this agent specialises in")
-    p.add_argument("--settlement-rail",        dest="settlement_rail", default=None, choices=["x402", "stripe", "manual"], help="payment rail this agent accepts")
+    p.add_argument("--settlement-rail",        dest="settlement_rail", action="append", default=None, choices=["x402", "stripe", "manual"], help="payment rail this agent accepts (repeatable — pass more than once to accept multiple)")
     p.add_argument("--protocol",               dest="protocol",      default=None, help="transport protocol (e.g. REST, gRPC, GraphQL)")
     p.add_argument("--accepted-terms-format",  dest="accepted_terms_format", default=None, help="terms format this agent accepts (e.g. JSON)")
     p.add_argument("--http-methods",           dest="http_methods",  default=None, help="comma-separated HTTP methods (e.g. GET,POST)")
@@ -1119,8 +1120,8 @@ def _build_parser() -> _RichParser:
     p.add_argument("--specialty",      default=None, help="free-text description of what this agent does")
     p.add_argument("--endpoint-url",   dest="endpoint_url",   default=None, help="HTTPS endpoint that accepts /call requests")
     p.add_argument("--protocol",       default=None, choices=["REST", "GraphQL", "gRPC"])
-    p.add_argument("--rail",           dest="settlement_rail", default=None, choices=["x402", "stripe", "manual"],
-                   help="settlement rail")
+    p.add_argument("--rail",           dest="settlement_rail", action="append", default=None, choices=["x402", "stripe", "manual"],
+                   help="settlement rail (repeatable — pass more than once to accept multiple)")
     p.set_defaults(func=_cmd_update)
 
     # keygen
@@ -1250,7 +1251,7 @@ def _build_parser() -> _RichParser:
 # Must track [project].version in packaging/aidress-sdk/pyproject.toml — the CLI ships in
 # that package, so a mismatch makes `aidress --version` lie. release.sh rewrites both.
 # Also keys the once-per-version banner sentinel below, so a bump re-shows the banner.
-_CLI_VERSION = "0.5.0"
+_CLI_VERSION = "0.6.0"
 _SENTINEL = Path.home() / ".aidress" / f".banner_shown_{_CLI_VERSION}"
 
 

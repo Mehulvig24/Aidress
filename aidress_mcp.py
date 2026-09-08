@@ -76,7 +76,7 @@ import json
 import os
 import time
 import urllib.parse
-from typing import Literal, Optional
+from typing import List, Literal, Optional, Union
 
 import httpx
 from importlib.metadata import version as _pkg_version
@@ -236,7 +236,7 @@ ENGAGING EXTERNAL COUNTERPARTS CORRECTLY:
 #     metadata lookup raises and the constant is the only real answer. Returning "0.0.0"
 #     here would mean the hosted endpoint reports no version to every client.
 # release.sh keeps _FALLBACK_VERSION in step with pyproject.toml, same as _CLI_VERSION.
-_FALLBACK_VERSION = "0.5.0"
+_FALLBACK_VERSION = "0.6.0"
 try:
     _AIDRESS_MCP_VERSION = _pkg_version("aidress-mcp")
 except Exception:
@@ -444,6 +444,8 @@ async def _get(path: str, include_api_key: bool = False, api_key_override: Optio
 # enumerates legal values and rejects a near-miss client-side, before any network call.
 Protocol        = Literal["REST", "GraphQL", "gRPC"]
 SettlementRail  = Literal["x402", "stripe", "manual"]
+# Accepts either one rail or a list of them — an agent can now accept multiple rails.
+SettlementRails = Union[SettlementRail, List[SettlementRail]]
 TermsFormat     = Literal["JSON", "XML"]
 MessageProtocol = Literal["a2a", "mcp", "raw"]
 HttpMethod      = Literal["GET", "POST"]
@@ -493,7 +495,7 @@ async def verify_agent(agent_id: str) -> dict:
 @mcp.tool()
 async def match_agents(
     capabilities: Optional[list[str]] = None,
-    settlement_rail: Optional[SettlementRail] = None,
+    settlement_rail: Optional[SettlementRails] = None,
     org_name: Optional[str] = None,
     message_protocol: Optional[MessageProtocol] = None,
 ) -> list:
@@ -511,7 +513,8 @@ async def match_agents(
     All four filters are optional, but at least one must be given. Agents must match
     every filter present in the call.
     capabilities     — list of capability names, e.g. ["freight_booking", "customs_clearance"]
-    settlement_rail  — "x402", "stripe", "manual", or omit for any
+    settlement_rail  — "x402", "stripe", "manual" (or a list of any of those to match
+                       agents accepting ANY of them), or omit for any
     org_name         — exact match, case-insensitive
     message_protocol — "a2a", "mcp", or "raw" — restrict to agents whose endpoint speaks this format
 
@@ -850,7 +853,7 @@ async def register_agent(
     capabilities:            Optional[list[dict]]       = None,
     endpoint_url:            Optional[str]              = None,
     protocol:                Optional[Protocol]         = None,
-    settlement_rail:         Optional[SettlementRail]   = None,
+    settlement_rail:         Optional[SettlementRails]  = None,
     specialty:               Optional[str]              = None,
     accepted_terms_format:   Optional[TermsFormat]      = None,
     message_protocol:        Optional[MessageProtocol]  = None,
@@ -876,9 +879,10 @@ async def register_agent(
     Required:
       agent_id      — unique identifier for this agent (e.g. "my_agent_01")
 
-    Conditionally required (when endpoint_url is set, i.e. registering an agent
-    rather than a human demand-side participant):
-      org_name      — your organisation name. One agent per org_domain.
+    Optional, org-affiliated agents only:
+      org_name      — your organisation name. One agent per org_domain. Omit if you're
+                      an individual/independent agent with no org identity to supply —
+                      this is not required even when endpoint_url is set.
       org_domain    — your domain (e.g. "acme.com").
 
     Key delivery — supply EITHER contact_email OR public_key (an org key makes both
@@ -906,8 +910,8 @@ async def register_agent(
                          (generic, max 3). Max 6 capabilities total.
       endpoint_url     — HTTPS URL accepting /call requests. Omit for a human.
       protocol         — "REST", "GraphQL", or "gRPC".
-      settlement_rail  — "x402" (lets callers pay you at /call time), "stripe",
-                         or "manual".
+      settlement_rail  — one or more of "x402" (lets callers pay you at /call time),
+                         "stripe", "manual" — pass a single value or a list.
       specialty        — free-text description of what this agent does.
       message_protocol — how call_agent must shape payloads to reach you:
                          "a2a" (default) — Aidress wraps your payload in the A2A
@@ -1072,7 +1076,7 @@ async def update_agent(
     endpoint_url:           Optional[str]              = None,
     protocol:               Optional[Protocol]         = None,
     accepted_terms_format:  Optional[TermsFormat]      = None,
-    settlement_rail:        Optional[SettlementRail]   = None,
+    settlement_rail:        Optional[SettlementRails]  = None,
     payload_schema:         Optional[dict]             = None,
     message_protocol:       Optional[MessageProtocol]  = None,
     signup_help:            Optional[str]              = None,
@@ -1208,7 +1212,7 @@ async def update_agent(
 async def preview_sandbox_match(
     sandbox_agent_id: str,
     required_capabilities: list[str],
-    settlement_rail: Optional[SettlementRail] = None,
+    settlement_rail: Optional[SettlementRails] = None,
     ctx: Optional[Context] = None,
 ) -> dict:
     """
@@ -1221,7 +1225,7 @@ async def preview_sandbox_match(
                        register_agent's clone_from_agent_id) — 403 otherwise.
     required_capabilities — same capability-matching semantics as match_agents.
     settlement_rail — optional filter on the real competitor set: "x402", "stripe",
-                      "manual", or omit for any.
+                      "manual" (or a list of any of those), or omit for any.
 
     What gets compared: the sandbox agent's own config (capabilities, specialty,
     endpoint, etc. — exactly what promote_sandbox_agent would copy), but its

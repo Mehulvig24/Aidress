@@ -97,9 +97,13 @@ class MatchAgentsInput(BaseModel):
         default=None,
         description="Capabilities the agent must offer, e.g. ['web research'].",
     )
-    settlement_rail: str | None = Field(
+    settlement_rail: list[str] | str | None = Field(
         default=None,
-        description="Optional filter: 'x402', 'stripe', or 'manual'. Omit for any.",
+        description=(
+            "Optional filter: 'x402', 'stripe', or 'manual'. Pass a list to match "
+            "agents accepting ANY of the listed rails, e.g. ['x402', 'stripe']. A "
+            "single string still works. Omit for any."
+        ),
     )
     org_name: str | None = Field(
         default=None,
@@ -130,7 +134,7 @@ class AidressMatchAgentsTool(_AidressTool):
     def _run(
         self,
         capabilities: list[str] | None = None,
-        settlement_rail: str | None = None,
+        settlement_rail: list[str] | str | None = None,
         org_name: str | None = None,
         message_protocol: str | None = None,
         run_manager: CallbackManagerForToolRun | None = None,
@@ -219,8 +223,19 @@ class AidressImportAgentTool(_AidressTool):
 
 class RegisterAgentInput(BaseModel):
     agent_id: str = Field(description="Unique id for the agent being registered.")
-    org_name: str | None = Field(default=None, description="Organisation name.")
-    org_domain: str | None = Field(default=None, description="Organisation domain.")
+    org_name: str | None = Field(
+        default=None,
+        description=(
+            "Organisation name. Optional even when endpoint_url is set — omit it if "
+            "you are an individual or independent agent with no org to name. It is "
+            "only accepted from a request authenticated with an org API key, so "
+            "supplying it here otherwise has no effect."
+        ),
+    )
+    org_domain: str | None = Field(
+        default=None,
+        description="Organisation domain. Optional, same restriction as org_name.",
+    )
     contact_info: str | None = Field(
         default=None, description="Any contact channel: email, handle, or URL."
     )
@@ -245,8 +260,13 @@ class RegisterAgentInput(BaseModel):
         default=None, description="HTTPS endpoint the agent accepts requests on."
     )
     protocol: str | None = Field(default=None, description="Transport protocol.")
-    settlement_rail: str | None = Field(
-        default=None, description="'x402', 'stripe', or 'manual'."
+    settlement_rail: list[str] | str | None = Field(
+        default=None,
+        description=(
+            "Payment rails this agent accepts: 'x402', 'stripe', or 'manual'. An "
+            "agent can accept more than one — pass a list, e.g. ['x402', 'stripe']. "
+            "A single string is also accepted."
+        ),
     )
     specialty: str | None = Field(
         default=None, description="Free-text description of what the agent does."
@@ -468,7 +488,14 @@ class UpdateAgentInput(BaseModel):
     endpoint_url: str | None = Field(default=None)
     protocol: str | None = Field(default=None)
     accepted_terms_format: str | None = Field(default=None)
-    settlement_rail: str | None = Field(default=None)
+    settlement_rail: list[str] | str | None = Field(
+        default=None,
+        description=(
+            "Payment rails this agent accepts: 'x402', 'stripe', or 'manual'. Pass a "
+            "list to accept more than one. Replaces the existing rails outright rather "
+            "than adding to them, so include every rail you still accept."
+        ),
+    )
     payload_schema: dict | None = Field(default=None)
     message_protocol: str | None = Field(default=None)
     signup_help: str | None = Field(default=None)

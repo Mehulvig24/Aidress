@@ -52,6 +52,18 @@ class TestDelegation:
             ["web research"], "x402", "Acme Corp", "mcp"
         )
 
+    def test_match_forwards_a_list_of_settlement_rails(self) -> None:
+        # An agent may accept several rails, so the filter takes a list and matches
+        # agents accepting ANY of them. The bare string above stays valid — the server
+        # wraps it into a one-item list — so both shapes have to survive the hop.
+        with patch(CLIENT) as client:
+            AidressMatchAgentsTool().invoke(
+                {"capabilities": ["web research"], "settlement_rail": ["x402", "stripe"]}
+            )
+        client.return_value.match.assert_called_once_with(
+            ["web research"], ["x402", "stripe"], None, None
+        )
+
     def test_match_defaults_unset_filters_to_none(self) -> None:
         with patch(CLIENT) as client:
             AidressMatchAgentsTool().invoke({"capabilities": ["x"]})

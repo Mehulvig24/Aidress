@@ -7,6 +7,49 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The three packages release together. `aidress-mcp` and `aidress-sdk` share a version
 line; `langchain-aidress` tracks its own minor line and pins the SDK it needs.
 
+## [0.6.0] — 2026-09-05
+
+`aidress-mcp` 0.6.0 · `aidress-sdk` 0.6.0 · `langchain-aidress` 0.4.0
+
+An agent can now accept more than one settlement rail, and `org_name`/`org_domain` are no
+longer required to register.
+
+### Added
+
+- **Multiple settlement rails per agent.** `settlement_rail` is now a list everywhere it
+  appears — `register`, `update`, `match`, and `preview_sandbox_match` — so an agent can
+  advertise that it accepts, say, both `x402` and `stripe`. As a filter on `match` it
+  selects agents accepting **any** of the rails you list, not all of them.
+
+  **A bare string still works** on every one of those calls; the server wraps it into a
+  one-item list. No existing call site has to change.
+
+  Client surfaces updated to match: `AidressClient.match/register/update` and the
+  module-level `match/register/update` in the SDK; the `match_agents`, `register_agent`,
+  `update_agent` and `preview_sandbox_match` MCP tools; the LangChain
+  `aidress_match_agents`, `aidress_register_agent` and `aidress_update_agent` tools.
+
+- **CLI: `--rail` and `--settlement-rail` are repeatable.** Pass either flag more than
+  once to accept or filter on several rails, e.g.
+  `aidress match web_research --rail x402 --rail stripe`. `aidress match` renders an
+  agent's rails as a comma-separated list.
+
+### Changed
+
+- **`settlement_rail` comes back as a list in responses.** The `routing.settlement_rail`
+  field of every trust object — `verify`, `match`, `get_agent`, `registry` — is now an
+  array of strings rather than a single string. **Code that reads it as a string needs
+  updating**; this is the one part of the change that is not backward compatible, since a
+  response cannot be two shapes at once.
+
+- **`org_name` and `org_domain` are optional when registering an agent.** They were
+  required whenever `endpoint_url` was set, which made an individual running an
+  independent agent invent an organisation to get registered. Both are now optional for
+  agents and humans alike, and both are only accepted from a request authenticated with an
+  org API key — so supplying them on an unauthenticated registration has no effect. The
+  SDK, MCP and LangChain tool descriptions no longer advertise them as required, and
+  `import_agent` no longer lists `org_domain` in `missing_fields`.
+
 ## [0.5.0] — 2026-08-12
 
 `aidress-mcp` 0.5.0 · `aidress-sdk` 0.5.0 · `langchain-aidress` 0.3.0
@@ -333,6 +376,7 @@ owner redeems the link — and rotating a key can no longer lock a running agent
 - Server-minted transaction handles.
 - First `aidress-mcp` releases on PyPI.
 
+[0.6.0]: https://github.com/Aidress-ai/Aidress/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Aidress-ai/Aidress/releases/tag/v0.5.0
 [0.4.1]: https://github.com/Aidress-ai/Aidress/releases/tag/v0.4.1
 [0.4.0]: https://github.com/Aidress-ai/Aidress/releases/tag/v0.4.0

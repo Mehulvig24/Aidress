@@ -388,7 +388,7 @@ class AidressClient:
     def match(
         self,
         required_capabilities: list[str] | None = None,
-        settlement_rail: str | None = None,
+        settlement_rail: list[str] | str | None = None,
         org_name: str | None = None,
         message_protocol: str | None = None,
     ) -> list[dict]:
@@ -403,7 +403,8 @@ class AidressClient:
 
         All four filters are optional, but at least one is required (the server 422s
         otherwise). Agents must match every filter you pass.
-        settlement_rail  — "x402", "stripe", "manual", or omit for any.
+        settlement_rail  — "x402", "stripe", "manual" (or a list of any of those to match
+                           agents accepting ANY of them), or omit for any.
         org_name         — exact match, case-insensitive.
         message_protocol — "a2a", "mcp", or "raw" — restrict to agents whose endpoint
                            speaks this format.
@@ -630,7 +631,7 @@ class AidressClient:
         endpoint_url:           str | None = None,
         protocol:               str | None = None,
         accepted_terms_format:  str | None = None,
-        settlement_rail:        str | None = None,
+        settlement_rail:        list[str] | str | None = None,
         http_methods:           list[str] | None = None,
         specialty:              str | None = None,
         public_key:             str | None = None,
@@ -649,9 +650,11 @@ class AidressClient:
         """
         Register a new agent with the Aidress registry.
 
-        agent_id is the only required field. org_name, org_domain, and endpoint_url
-        are required for routable agents (those that accept calls); human/observer
-        registrations can omit them.
+        agent_id is the only required field. endpoint_url distinguishes a routable agent
+        (one that accepts calls) from a human/observer registration, which omits it.
+        org_name and org_domain are optional either way — an individual/independent
+        agent has no org identity to supply, and both are impersonation-gated server-side
+        anyway (only settable with an org X-API-KEY or ADMIN_KEY).
 
         contact_email is REQUIRED unless this request is authenticated with an org
         X-API-KEY (this client has no way to send one) or Authorization: Bearer
@@ -686,7 +689,7 @@ class AidressClient:
             result = client.register(
                 "my_agent_01", org_name="Acme Corp", org_domain="acme.com",
                 contact_info="bot@acme.com", endpoint_url="https://acme.com/agent",
-                capabilities=[{"name": "freight_booking", "weight": 3}], settlement_rail="x402",
+                capabilities=[{"name": "freight_booking", "weight": 3}], settlement_rail=["x402"],
             )
         """
         body: dict = {"agent_id": agent_id}
@@ -840,7 +843,7 @@ class AidressClient:
         endpoint_url:           str | None = None,
         protocol:               str | None = None,
         accepted_terms_format:  str | None = None,
-        settlement_rail:        str | None = None,
+        settlement_rail:        list[str] | str | None = None,
         payload_schema:         dict | None = None,
         message_protocol:       str | None = None,
         signup_help:            str | None = None,
@@ -866,7 +869,7 @@ class AidressClient:
         agent is not found or the caller is not authorised to change it.
 
         Usage:
-            client.update("my_agent_01", specialty="freight brokerage", settlement_rail="x402")
+            client.update("my_agent_01", specialty="freight brokerage", settlement_rail=["x402"])
         """
         body: dict = {"agent_id": agent_id}
         if org_name is not None:               body["org_name"]               = org_name
@@ -981,7 +984,7 @@ def verify(agent_id: str) -> dict:
 
 def match(
     required_capabilities: list[str] | None = None,
-    settlement_rail: str | None = None,
+    settlement_rail: list[str] | str | None = None,
     org_name: str | None = None,
     message_protocol: str | None = None,
 ) -> list[dict]:
@@ -1152,7 +1155,7 @@ def register(
     endpoint_url:           str | None = None,
     protocol:               str | None = None,
     accepted_terms_format:  str | None = None,
-    settlement_rail:        str | None = None,
+    settlement_rail:        list[str] | str | None = None,
     http_methods:           list[str] | None = None,
     specialty:              str | None = None,
     public_key:             str | None = None,
@@ -1202,7 +1205,7 @@ def update(
     endpoint_url:           str | None = None,
     protocol:               str | None = None,
     accepted_terms_format:  str | None = None,
-    settlement_rail:        str | None = None,
+    settlement_rail:        list[str] | str | None = None,
     payload_schema:         dict | None = None,
     message_protocol:       str | None = None,
     signup_help:            str | None = None,
